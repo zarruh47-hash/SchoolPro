@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SchoolPro — электронный дневник</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#0b1020;--panel:#121a2d;--panel2:#18233b;--line:#263451;--text:#edf2ff;--muted:#91a0bd;--blue:#668cff;--green:#38c99a;--red:#ff6f7d}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0,#18264a 0,transparent 32%),var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,Arial}
+button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:11px;padding:11px 15px;background:var(--blue);color:white;font-weight:650}button.secondary{background:#25324e;color:#dce6ff}button.danger{background:#5b2935}.hidden{display:none!important}
+.wrap{max-width:1200px;margin:auto;padding:24px}.brand{display:flex;align-items:center;gap:12px;font-size:22px;font-weight:800}.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#668cff,#8c6bff);display:grid;place-items:center;font-weight:900}
+.muted{color:var(--muted)}.small{font-size:13px}.auth{max-width:440px;margin:7vh auto;background:#121a2dee;border:1px solid var(--line);border-radius:22px;padding:28px;box-shadow:0 25px 80px #0005}.auth h1{margin:18px 0 4px}.field{display:grid;gap:6px;margin:13px 0}.field label{color:#aebbd4;font-size:13px}.field input,.field select,.field textarea{width:100%;padding:12px 13px;background:#0d1527;color:var(--text);border:1px solid var(--line);border-radius:10px;outline:none}.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--blue)}
+.auth-actions{display:flex;gap:10px;margin-top:18px}.auth-actions button{flex:1}.note{padding:11px 13px;border-radius:10px;background:#172641;color:#b9c9ec;font-size:13px;margin-top:14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}.userbox{display:flex;align-items:center;gap:12px}.avatar{width:38px;height:38px;border-radius:50%;background:#283b65;display:grid;place-items:center;font-weight:800}
+.layout{display:grid;grid-template-columns:220px 1fr;gap:22px}.sidebar,.card{background:#121a2d;border:1px solid var(--line);border-radius:17px}.sidebar{padding:13px;height:max-content;position:sticky;top:18px}.navbtn{width:100%;text-align:left;background:transparent;color:#aebbd4;margin:3px 0}.navbtn.active,.navbtn:hover{background:#202e4d;color:white}.content{min-width:0}.pagehead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 18px}.pagehead h1{margin:0;font-size:27px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.card{padding:18px}.stat{font-size:29px;font-weight:800;margin-top:5px}.statlabel{font-size:13px;color:var(--muted)}.section{margin-top:18px}.section h2{font-size:17px;margin:0 0 12px}.tablewrap{overflow:auto}.table{width:100%;border-collapse:collapse;min-width:560px}.table th,.table td{text-align:left;padding:12px;border-bottom:1px solid var(--line)}.table th{color:var(--muted);font-size:12px;font-weight:600}.pill{display:inline-block;padding:4px 9px;border-radius:99px;background:#203354;color:#bcd0ff;font-size:12px}.grade{font-weight:800;color:#8eb0ff}.empty{padding:25px;text-align:center;color:var(--muted)}.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}.formgrid .wide{grid-column:1/-1}.toolbar{display:flex;gap:10px;flex-wrap:wrap}.msg{padding:10px 13px;border-radius:10px;margin:10px 0;background:#193c35;color:#a8f1d7}.error{background:#48232d;color:#ffc2c8}.mobilemenu{display:none}
+@media(max-width:800px){.wrap{padding:15px}.layout{grid-template-columns:1fr}.sidebar{position:static;display:flex;overflow:auto;gap:5px}.navbtn{white-space:nowrap;width:auto}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pagehead h1{font-size:22px}}
+@media(max-width:480px){header{align-items:flex-start}.userbox{font-size:12px}.grid{gap:9px}.card{padding:13px}.stat{font-size:23px}.formgrid{grid-template-columns:1fr}.formgrid .wide{grid-column:auto}.auth{margin:3vh 12px;padding:21px}}
+</style>
+</head>
+<body>
+<div id="authView" class="auth">
+  <div class="brand"><div class="logo">S</div>SchoolPro</div>
+  <h1 id="authTitle">Добро пожаловать!</h1><div class="muted">Электронный дневник нового поколения</div>
+  <div id="authMessage"></div>
+  <div id="nameField" class="field hidden"><label>Ваше имя</label><input id="fullName" placeholder="Например, Алексей Иванов"></div>
+  <div class="field"><label>Электронная почта</label><input id="email" type="email" placeholder="name@example.com" autocomplete="email"></div>
+  <div class="field"><label>Пароль</label><input id="password" type="password" placeholder="Не менее 6 символов" autocomplete="current-password"></div>
+  <div class="auth-actions"><button id="loginBtn">Войти</button><button id="signupBtn" class="secondary">Регистрация</button></div>
+  <div class="note">Новый аккаунт автоматически получает роль ученика. Чтобы выдать роль учителя, используйте инструкцию в README.</div>
+</div>
+
+<div id="appView" class="wrap hidden">
+  <header><div class="brand"><div class="logo">S</div>SchoolPro</div>
+    <div class="userbox"><div><b id="userName">Пользователь</b><div class="muted small" id="userRole">Ученик</div></div><div class="avatar" id="avatar">У</div><button class="secondary" id="logoutBtn">Выйти</button></div>
+  </header>
+  <div class="layout">
+    <aside class="sidebar">
+      <button class="navbtn active" data-page="dashboard">▦ Обзор</button>
+      <button class="navbtn" data-page="grades">★ Мои оценки</button>
+      <button class="navbtn" data-page="homework">▤ Домашние задания</button>
+      <button class="navbtn" data-page="schedule">▦ Расписание</button>
+      <button class="navbtn teacher-only hidden" data-page="students">♙ Ученики</button>
+      <button class="navbtn teacher-only hidden" data-page="addgrade">＋ Выставить оценку</button>
+      <button class="navbtn teacher-only hidden" data-page="addhomework">＋ Добавить задание</button>
+    </aside>
+    <main class="content">
+      <div id="pageContent"></div>
+    </main>
+  </div>
+</div>
+<script>
+
+const SUPABASE_URL = "https://lvimugsdlczoyrrgekpr.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_hiOTtXni44bInhbqHZwEHQ_42XPIsia";
+let db=null, session=null, profile=null, currentPage="dashboard";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dateFmt=s=>s?new Date(s+"T00:00:00").toLocaleDateString("ru-RU"):"—";
+function message(text,error=false){$("authMessage").innerHTML=`<div class="note ${error?"error":""}">${esc(text)}</div>`}
+let signupMode=false;
+function setAuthMode(signup){signupMode=signup;$("authTitle").textContent=signup?"Создать аккаунт":"Добро пожаловать!";$("nameField").classList.toggle("hidden",!signup);$("loginBtn").textContent=signup?"Назад ко входу":"Войти";$("signupBtn").textContent=signup?"Создать аккаунт":"Регистрация"}
+async function start(){
+ if(!window.supabase){message("Не удалось загрузить библиотеку Supabase. Проверьте подключение к интернету.",true);return}
+ if(SUPABASE_URL.startsWith("ВСТАВЬТЕ")||SUPABASE_ANON_KEY.startsWith("ВСТАВЬТЕ")){message("Сначала добавьте URL и anon key из настроек Supabase в начало файла index.html.",true);return}
+ db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+ const {data:{session:s}}=await db.auth.getSession(); if(s){session=s;await loadProfile()}
+ db.auth.onAuthStateChange(async(_event,s)=>{session=s;if(s)await loadProfile();else showAuth()});
+}
+async function signIn(){const email=$("email").value.trim(),password=$("password").value;if(!email||!password)return message("Введите почту и пароль.",true);
+ const {error}=await db.auth.signInWithPassword({email,password});if(error)message(error.message,true)}
+async function signUp(){const email=$("email").value.trim(),password=$("password").value,name=$("fullName").value.trim();if(!name||!email||password.length<6)return message("Заполните имя, почту и пароль (минимум 6 символов).",true);
+ const {data,error}=await db.auth.signUp({email,password,options:{data:{full_name:name}}});if(error)return message(error.message,true);
+ if(data.session)message("Аккаунт создан! Загружаем дневник…");else message("Аккаунт создан. Подтвердите почту по ссылке из письма, затем войдите.")}
+async function loadProfile(){
+ const {data,error}=await db.from("profiles").select("*").eq("id",session.user.id).single();
+ if(error){showAuth();message("Не удалось загрузить профиль. Выполните SQL из schema.sql в Supabase.",true);return}
+ profile=data;showApp();
+}
+function showAuth(){$("authView").classList.remove("hidden");$("appView").classList.add("hidden")}
+function showApp(){
+ $("authView").classList.add("hidden");$("appView").classList.remove("hidden");
+ $("userName").textContent=profile.full_name||session.user.email;$("userRole").textContent=profile.role==="teacher"?"Учитель":"Ученик";
+ $("avatar").textContent=(profile.full_name||"У").slice(0,1).toUpperCase();
+ document.querySelectorAll(".teacher-only").forEach(x=>x.classList.toggle("hidden",profile.role!=="teacher"));
+ navigate("dashboard");
+}
+function navigate(page){currentPage=page;document.querySelectorAll(".navbtn").forEach(b=>b.classList.toggle("active",b.dataset.page===page));renderPage()}
+function head(title,sub=""){return `<div class="pagehead"><div><h1>${title}</h1><div class="muted small">${sub}</div></div></div>`}
+function empty(t){return `<div class="empty">${t}</div>`}
+async function renderPage(){
+ const root=$("pageContent");root.innerHTML=`${head("Загрузка…")}<div class="card">${empty("Получаем данные из базы…")}</div>`;
+ try{
+  if(currentPage==="dashboard")await pageDashboard(root);
+  if(currentPage==="grades")await pageGrades(root);
+  if(currentPage==="homework")await pageHomework(root);
+  if(currentPage==="schedule")await pageSchedule(root);
+  if(currentPage==="students")await pageStudents(root);
+  if(currentPage==="addgrade")await pageAddGrade(root);
+  if(currentPage==="addhomework")await pageAddHomework(root);
+ }catch(e){root.innerHTML=`${head("Ошибка")}<div class="card error">${esc(e.message||e)}</div>`}
+}
+async function getGrades(){let q=db.from("grades").select("*,profiles(full_name)").order("created_at",{ascending:false});if(profile.role==="student")q=q.eq("student_id",profile.id);const {data,error}=await q;if(error)throw error;return data||[]}
+async function getHomework(){const {data,error}=await db.from("homework").select("*").order("due_date",{ascending:true});if(error)throw error;return data||[]}
+async function pageDashboard(root){
+ const [grades,hw]=await Promise.all([getGrades(),getHomework()]);
+ const avg=grades.length?(grades.reduce((a,g)=>a+Number(g.value),0)/grades.length).toFixed(2):"—";
+ root.innerHTML=head("Обзор",`Здравствуйте, ${esc(profile.full_name||"ученик")}! Вот что происходит в вашем дневнике.`)+
+ `<div class="grid"><div class="card"><div class="statlabel">Средний балл</div><div class="stat">${avg}</div></div><div class="card"><div class="statlabel">Всего оценок</div><div class="stat">${grades.length}</div></div><div class="card"><div class="statlabel">Домашних заданий</div><div class="stat">${hw.length}</div></div><div class="card"><div class="statlabel">Роль</div><div class="stat">${profile.role==="teacher"?"Учитель":"Ученик"}</div></div></div>`+
+ `<div class="section card"><h2>Последние оценки</h2>${gradeTable(grades.slice(0,5))}</div><div class="section card"><h2>Ближайшие домашние задания</h2>${hwTable(hw.slice(0,5))}</div>`;
+}
+function gradeTable(rows){if(!rows.length)return empty("Оценок пока нет.");return `<div class="tablewrap"><table class="table"><thead><tr>${profile.role==="teacher"?"<th>Ученик</th>":""}<th>Предмет</th><th>Оценка</th><th>Комментарий</th><th>Дата</th></tr></thead><tbody>${rows.map(g=>`<tr>${profile.role==="teacher"?`<td>${esc(g.profiles?.full_name||"Ученик")}</td>`:""}<td>${esc(g.subject)}</td><td class="grade">${esc(g.value)}</td><td>${esc(g.comment||"—")}</td><td>${new Date(g.created_at).toLocaleDateString("ru-RU")}</td></tr>`).join("")}</tbody></table></div>`}
+function hwTable(rows){if(!rows.length)return empty("Домашних заданий пока нет.");return `<div class="tablewrap"><table class="table"><thead><tr><th>Предмет</th><th>Задание</th><th>Срок</th></tr></thead><tbody>${rows.map(h=>`<tr><td>${esc(h.subject)}</td><td>${esc(h.description)}</td><td>${dateFmt(h.due_date)}</td></tr>`).join("")}</tbody></table></div>`}
+async function pageGrades(root){const rows=await getGrades();root.innerHTML=head("Мои оценки","История успеваемости по предметам.")+`<div class="card">${gradeTable(rows)}</div>`}
+async function pageHomework(root){const rows=await getHomework();root.innerHTML=head("Домашние задания","Задания, опубликованные учителями.")+`<div class="card">${hwTable(rows)}</div>`}
+async function pageSchedule(root){const {data,error}=await db.from("schedule").select("*").order("weekday").order("lesson_number");if(error)throw error;
+ const days=["Воскресенье","Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"];
+ root.innerHTML=head("Расписание","Уроки на учебную неделю.")+`<div class="card">${data?.length?`<div class="tablewrap"><table class="table"><thead><tr><th>День</th><th>№</th><th>Время</th><th>Предмет</th><th>Кабинет</th></tr></thead><tbody>${data.map(x=>`<tr><td>${days[x.weekday]||"—"}</td><td>${x.lesson_number}</td><td>${esc(x.lesson_time||"—")}</td><td>${esc(x.subject)}</td><td>${esc(x.room||"—")}</td></tr>`).join("")}</tbody></table></div>`:empty("Расписание пока не добавлено. Учитель может добавить его через Supabase.")}</div>`}
+async function pageStudents(root){if(profile.role!=="teacher")return navigate("dashboard");const {data,error}=await db.from("profiles").select("id,full_name,email").eq("role","student").order("full_name");if(error)throw error;
+ root.innerHTML=head("Ученики","Список зарегистрированных учеников.")+`<div class="card">${data?.length?`<div class="tablewrap"><table class="table"><thead><tr><th>Имя</th><th>Почта</th></tr></thead><tbody>${data.map(s=>`<tr><td>${esc(s.full_name||"—")}</td><td>${esc(s.email||"—")}</td></tr>`).join("")}</tbody></table></div>`:empty("Пока нет зарегистрированных учеников.")}</div>`}
+async function pageAddGrade(root){if(profile.role!=="teacher")return navigate("dashboard");const {data:students,error}=await db.from("profiles").select("id,full_name").eq("role","student").order("full_name");if(error)throw error;
+ root.innerHTML=head("Выставить оценку","Оценка сразу появится в дневнике ученика.")+`<div class="card"><form id="gradeForm"><div class="formgrid"><div class="field"><label>Ученик</label><select name="student_id" required>${(students||[]).map(s=>`<option value="${s.id}">${esc(s.full_name||"Ученик")}</option>`).join("")}</select></div><div class="field"><label>Предмет</label><input name="subject" required placeholder="Математика"></div><div class="field"><label>Оценка (1–5)</label><select name="value"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></div><div class="field"><label>Комментарий</label><input name="comment" placeholder="Контрольная работа"></div></div><button ${students?.length?"":"disabled"}>Сохранить оценку</button><div id="formMessage"></div></form></div>`;
+ $("gradeForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const {error}=await db.from("grades").insert({student_id:f.get("student_id"),subject:f.get("subject"),value:Number(f.get("value")),comment:f.get("comment")});$("formMessage").innerHTML=error?`<div class="note error">${esc(error.message)}</div>`:`<div class="msg">Оценка сохранена!</div>`;if(!error)e.target.reset()};
+}
+async function pageAddHomework(root){if(profile.role!=="teacher")return navigate("dashboard");
+ root.innerHTML=head("Добавить задание","Опубликуйте домашнюю работу для учеников.")+`<div class="card"><form id="hwForm"><div class="formgrid"><div class="field"><label>Предмет</label><input name="subject" required placeholder="История"></div><div class="field"><label>Срок выполнения</label><input name="due_date" type="date"></div><div class="field wide"><label>Описание задания</label><textarea name="description" rows="4" required placeholder="Прочитать параграф и выполнить упражнения…"></textarea></div></div><button>Опубликовать задание</button><div id="formMessage"></div></form></div>`;
+ $("hwForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const {error}=await db.from("homework").insert({subject:f.get("subject"),description:f.get("description"),due_date:f.get("due_date")||null,created_by:profile.id});$("formMessage").innerHTML=error?`<div class="note error">${esc(error.message)}</div>`:`<div class="msg">Домашнее задание опубликовано!</div>`;if(!error)e.target.reset()};
+}
+$("loginBtn").onclick=()=>signupMode?setAuthMode(false):signIn();$("signupBtn").onclick=()=>signupMode?signUp():setAuthMode(true);
+$("logoutBtn").onclick=async()=>{await db.auth.signOut();showAuth()};
+document.querySelectorAll(".navbtn").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
+setAuthMode(false);start();
+</script>
+</body></html>
